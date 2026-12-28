@@ -39,8 +39,8 @@ final class StageInput {
   // What of the fingers' input reaches the Mac while the lesson is practised.
   @ObservationIgnored private(set) var practice = PracticeGate()
   /// Whether the on-screen keyboard is up while controlling, and over a pause control comes back from: asked for with
-  /// the keys row's Keyboard key, or brought as focus on the Mac entered a field. Its going lets everything held come
-  /// up, a held Delete first.
+  /// the keys row's Keyboard key, brought as focus on the Mac entered a field, or back with the person
+  /// (``typingReturns``). Its going lets everything held come up, a held Delete first.
   var typing = false {
     didSet {
       guard typing != oldValue else {
@@ -56,6 +56,14 @@ final class StageInput {
         follower.keysChanged()
       }
     }
+  }
+  /// Whether the on-screen keyboard went only for a moment, as the person looked at Control Center or another app, or
+  /// opened something over the picture: it comes back as they do, unless they gave control back or put it away
+  /// meanwhile, or a hardware keyboard came.
+  var typingReturns = false
+  /// Whether the person has the on-screen keyboard up, or will as they come back to the picture.
+  var keyboardAsked: Bool {
+    typing || typingReturns
   }
   /// Whether the person writes a line here before it goes, in Line, rather than each key going as it is typed, in
   /// Live: the keyboard corrects and predicts, and Line keeps every key typed on its line until Insert. Held text's
@@ -118,6 +126,7 @@ final class StageInput {
         return
       }
       if hardwareKeyboard {
+        typingReturns = false
         typing = lineEdits
         note(.keyOrClick)
       } else {
@@ -574,8 +583,9 @@ final class StageInput {
 
   /// Everything under way here stops, as control stopped: keys, repeats, remaps, buttons, a coast, and whatever those
   /// following the input have under way, as the views' gestures and glides. The on-screen keyboard goes too, but for a
-  /// pause control comes back from, through which what is typed waits. The let go that frees what is held on the Mac
-  /// follows at once, as the device stops holding it (``tellHold()``).
+  /// pause control comes back from, through which what is typed waits; one that went for a moment comes back with the
+  /// person (``typingReturns``). The let go that frees what is held on the Mac follows at once, as the device stops
+  /// holding it (``tellHold()``).
   func letGo() {
     // With ⌘ or ⌃ down the next key was to be a command's: typed over the pause that let them go, it is no text.
     if commands {
@@ -625,8 +635,9 @@ final class StageInput {
     fence = DisplayFence()
   }
 
-  // Control won't come back by itself: the on-screen keyboard goes, where what waits goes may have changed by the time
-  // control is taken again, and what is still being dictated is dropped.
+  // No pause gives control back: the on-screen keyboard goes, for good or for a moment (``typingReturns``). What waits
+  // was written for a place that may have changed by the time control is taken again, and what is still being dictated
+  // is dropped.
   private func typingEnds() {
     typing = false
     typedMayMove()
@@ -795,6 +806,7 @@ final class StageInput {
     // Not while covered, so a field over the picture keeps the keys; the menu's item still takes the shortcut then.
     let taking = !covered && InputRoute.caught(focus, chrome, systemShortcuts: false, covered: covered) != .nothing
     let wasTaking = takesKeys
+    let wasTyping = typing
     if wanted != controlling {
       controlling = wanted
       if wanted, let visit {
@@ -825,6 +837,15 @@ final class StageInput {
       for follower in followers.values {
         follower.keysChanged()
       }
+    }
+    // A visit made again after a pause has no chrome until it is drawn, which says whether control comes back.
+    if let chrome, InputRoute.stopsForGood(focus, chrome) {
+      typingReturns = false
+    } else if wasTaking, !taking {
+      typingReturns = wasTyping
+    } else if typingReturns, taking, controlling || controlReturns {
+      typing = true
+      typingReturns = false
     }
     askForFocus()
   }

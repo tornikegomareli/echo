@@ -1110,7 +1110,7 @@ struct MobileControllerTests {
   }
 
   @Test(
-    "Show Keyboard run from the palette on a phone brings the keyboard up over the picture once the palette is gone"
+    "Show Keyboard run from the palette on a phone brings the keyboard up as it goes; opened again, it offers Hide"
   )
   func paletteShowsTheKeyboard() async throws {
     let (controller, input, close) = try await controlledInput(kind: .iPhone)
@@ -1122,6 +1122,10 @@ struct MobileControllerTests {
     controller.send(.palette(.run(.toggleKeyboard)))
     controller.send(.palette(.dismissed))
     #expect(input.typing)
+    showPalette(controller)
+    #expect(!input.typing)
+    let row = controller.state.palette?.rows.first { $0.action == .toggleKeyboard }
+    #expect(row?.title == KeyRowKeyWords.hideKeyboard)
   }
 
   @Test("Give Back Control run as the palette leaves doesn't take control again once control was given back meanwhile")

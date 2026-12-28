@@ -381,6 +381,26 @@ struct StageControllerTests {
     stage.visit.disconnect()
   }
 
+  @Test(
+    "the on-screen keyboard is back with a visit soon carried on, and gone with control after some minutes",
+    .timeLimit(.minutes(1)),
+    arguments: [(away: Duration.seconds(5), back: true), (.seconds(6 * 60), false)]
+  )
+  func keyboardBackWithVisit(away: Duration, back: Bool) async throws {
+    let (stage, _, host, close) = try await pairedStage()
+    defer { close() }
+    _ = try await controlling(stage, at: host)
+    let input = stage.pane.input
+    input.toggleKeyboard()
+    stage.enter(.background)
+    #expect(!input.typing)
+    clock.advance(by: away)
+    stage.enter(.active)
+    #expect(input.typing == back)
+    #expect(input.keyboardAsked == back)
+    stage.visit.disconnect()
+  }
+
   @Test("a visit left is kept by the device's date as the scene went, not as the visit opened")
   func leftAsTheSceneWent() async throws {
     let elapsed = clock.elapsed()
