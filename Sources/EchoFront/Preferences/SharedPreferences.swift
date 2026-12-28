@@ -7,8 +7,8 @@ import Observation
 /// The choices the Mac and iOS keep alike, under the same keys and in the same form, so a choice reads back across
 /// launches and updates: when each Mac was last opened and the version of Echo's wire it spoke then, the names and
 /// icons chosen for the Macs, Save Energy, Zoom to Type, the control shortcut, Start in Control, the zoom each Mac's
-/// displays were left at, where files sent to a Mac go there, the actions run lately from the command palette, and
-/// where the person is in the introduction. Each front end gives its own first values.
+/// displays were left at, the display chosen on each Mac, where files sent to a Mac go there, the actions run lately
+/// from the command palette, and where the person is in the introduction. Each front end gives its own first values.
 @MainActor
 @Observable
 package final class SharedPreferences {
@@ -21,6 +21,7 @@ package final class SharedPreferences {
     static let controlShortcut = "controlShortcut"
     static let startsInControl = "startsInControl"
     static let zooms = "zooms"
+    static let displays = "displays"
     static let sentFiles = "sentFiles"
     static let paletteRecents = "paletteRecents"
     static let introduction = "introduction"
@@ -76,6 +77,13 @@ package final class SharedPreferences {
     didSet { store.keep(zooms, forKey: Key.zooms) }
   }
 
+  /// The number of the display the person last chose on each Mac, by the Mac's paired key or else its address: the Mac
+  /// opens on it again while it has it, and a Mac with none opens on its first. Forget clears a Mac's.
+  package var displays: [String: UInt32] {
+    // Displays that can't be written leave the ones last kept for the next launch.
+    didSet { store.keep(displays, forKey: Key.displays) }
+  }
+
   /// Where files sent from a picker or pasted go on every Mac, as the person chose: saved in the Mac's Downloads, in
   /// Echo, until they choose to place them where they work.
   package var sentFiles: SentFiles {
@@ -113,6 +121,7 @@ package final class SharedPreferences {
     startsInControl = store.bool(forKey: Key.startsInControl)
     // Zooms from another version that no longer read are dropped: each display opens at Fit.
     zooms = store.kept(forKey: Key.zooms) ?? [:]
+    displays = store.kept(forKey: Key.displays) ?? [:]
     // With no choice made, or one this build doesn't know, files are saved: a choice made already is kept.
     sentFiles =
       store.string(forKey: Key.sentFiles)
@@ -156,6 +165,7 @@ package final class SharedPreferences {
       lastOpened[key] = nil
       wireVersions[key] = nil
       zooms[key] = nil
+      displays[key] = nil
     }
   }
 
@@ -187,6 +197,9 @@ package final class SharedPreferences {
     }
     if let kept = store.kept([String: [String: KeptZoom]].self, forKey: Key.zooms) {
       zooms = kept
+    }
+    if let kept = store.kept([String: UInt32].self, forKey: Key.displays) {
+      displays = kept
     }
     if let kept = store.stringArray(forKey: Key.paletteRecents) {
       paletteRecents = PaletteRecents.read(kept)

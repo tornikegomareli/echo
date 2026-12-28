@@ -100,6 +100,42 @@ struct VisitTests {
     #expect(front.calls.last { $0 == .scale(.actual) || $0 == .display(builtIn.id) } == .scale(.actual))
   }
 
+  @Test("a Mac opened again shows the display chosen on it before, with none of its first display's in between")
+  func opensOnChosenDisplay() async throws {
+    let ((first, mac), (second, macAgain), close) = RecordedFront.studioPairs()
+    defer { close() }
+    let dials = [Result<Link, LinkError>.success(first), .success(second)]
+    let (front, visit) = try await RecordedFront.studioOpen(mac, clock: clock, dials: dials)
+    try await mac.control.send(.displays(Displays(firstOf: [builtIn, studioDisplay])))
+    await eventually { front.calls.contains(.display(builtIn.id)) }
+    #expect(front.displays.isEmpty)
+    visit.send(.showDisplay(studioDisplay.id))
+    #expect(front.displays == [studio.choiceID: studioDisplay.id])
+    visit.disconnect()
+    let before = front.calls.count
+    visit.connect(to: "Studio.local", called: "Studio", expecting: studioKey)
+    try await macAgain.letIn()
+    try await macAgain.control.send(.displays(Displays(firstOf: [builtIn, studioDisplay])))
+    await eventually { front.calls[before...].contains(.display(studioDisplay.id)) }
+    #expect(!front.calls[before...].contains(.display(builtIn.id)))
+    visit.disconnect()
+  }
+
+  @Test("a Mac opened by an address it isn't kept at shows the display chosen on it before, once its key is known")
+  func opensOnChosenDisplayByKey() async throws {
+    let (link, mac, close) = RecordedFront.studioPair()
+    defer { close() }
+    let front = try await RecordedFront.paired(over: link)
+    front.displays = [studio.choiceID: studioDisplay.id]
+    let visit = Visit(front: front.front, clock: clock)
+    visit.connect(to: "100.64.0.7", called: "100.64.0.7", expecting: nil, typed: true)
+    try await mac.letIn()
+    try await mac.control.send(.displays(Displays(firstOf: [builtIn, studioDisplay])))
+    await eventually { front.calls.contains(.display(studioDisplay.id)) }
+    #expect(!front.calls.contains(.display(builtIn.id)))
+    visit.disconnect()
+  }
+
   @Test("a visit that can't get in ends its picture, and begins it again as it is opened again or paired again")
   func orderWhenEnded() async throws {
     let front = try await RecordedFront.home(

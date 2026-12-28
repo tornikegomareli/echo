@@ -182,7 +182,7 @@ package final class Visit {
       invite: invite,
       codeAge: clock.elapsed()
     )
-    state.open(mac, showsStats: front.facts().showsStats)
+    state.open(mac, showsStats: front.facts().showsStats, display: front.keptDisplay(mac.choiceID))
     opensAsChosen()
     if controlling {
       state.openControlling()

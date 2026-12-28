@@ -84,6 +84,8 @@ final class ViewerController {
           )
         },
         opened: { [preferences] in preferences.shared.opened($0, at: now()) },
+        keptDisplay: { [preferences] in preferences.shared.displays[$0] },
+        keepDisplay: { [preferences] in preferences.shared.displays[$0] = $1 },
         dial: dialling,
         rule: ReconnectRule(),
         awake: .activities,

@@ -67,6 +67,9 @@ extension Visit {
       show(scale: next)
     case .showDisplay(let id):
       if let ask = state.choose(display: id) {
+        if let mac = state.opened?.choiceID {
+          front.keepDisplay(mac, id)
+        }
         show(ask)
       }
     case .leave, .close:

@@ -342,6 +342,10 @@ extension Visit {
     guard let heard = state.heard(update) else {
       return
     }
+    // A session says it is in before it lists the Mac's displays, so this is in time for them.
+    if heard.learnedMac, let mac = state.opened?.choiceID {
+      state.keptDisplay = front.keptDisplay(mac)
+    }
     if let picture = heard.firstPicture {
       front.firstPicture?(picture)
     }

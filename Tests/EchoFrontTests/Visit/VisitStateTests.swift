@@ -224,6 +224,41 @@ struct VisitStateTests {
     #expect(state.connected(watching(first)).ask == nil)
   }
 
+  @Test("the display chosen at an earlier visit is a new one's first ask")
+  func keptDisplayAskedFirst() {
+    var state = VisitState()
+    state.open(.sample(), showsStats: false, display: second.id)
+    state.startSession()
+    #expect(state.connected(watching(first)).ask == DisplayAsk(display: second, newSession: true, actualSize: false))
+  }
+
+  @Test(
+    "a Mac paired anew opens on its first display, not on the one chosen on the Mac paired there before",
+    arguments: [false, true]
+  )
+  func pairedAnewForgetsDisplay(gotIn: Bool) {
+    var state = VisitState()
+    state.open(.sample(), showsStats: false, display: second.id)
+    if gotIn {
+      _ = state.connected(watching(first))
+    }
+    let runs = state.pairAgain(from: state.opened?.serial ?? 0)
+    #expect(runs)
+    state.startSession()
+    #expect(state.connected(watching(first)).ask?.display == first)
+  }
+
+  @Test("a display kept that the Mac no longer has gives way to its first, and takes nothing over as it is plugged in")
+  func keptDisplayGone() {
+    var state = VisitState()
+    state.open(.sample(), showsStats: false, display: second.id)
+    state.startSession()
+    var unplugged = watching(first)
+    unplugged.displays = [first]
+    #expect(state.connected(unplugged).ask == DisplayAsk(display: first, newSession: true, actualSize: false))
+    #expect(state.connected(watching(first)).ask == nil)
+  }
+
   @Test("a display chosen as a reconnect dials is the new session's first ask, so the window numbers it afresh")
   func chosenWhileReconnecting() {
     var state = VisitState()

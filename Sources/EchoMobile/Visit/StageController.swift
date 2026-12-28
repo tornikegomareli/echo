@@ -136,6 +136,8 @@ final class StageController {
           )
         },
         opened: { [preferences, now = seams.now] in preferences.shared.opened($0, at: now()) },
+        keptDisplay: { [preferences] in preferences.shared.displays[$0] },
+        keepDisplay: { [preferences] in preferences.shared.displays[$0] = $1 },
         dial: seams.dial,
         rule: ReconnectRule(),
         awake: .screen(quietAfter: kind.quiet.usual),

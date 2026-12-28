@@ -99,6 +99,7 @@ struct SharedPreferencesTests {
       preferences.opened(id, at: Date(timeIntervalSince1970: 1))
       preferences.macLooks.keep(MacLook(name: "Desk"), for: id)
       preferences.zooms[id] = ["1": KeptZoom(zoom: 2, middle: .zero)]
+      preferences.displays[id] = 2
     }
     preferences.forget(work)
     let again = SharedPreferences(store, defaults: Self.firsts)
@@ -108,6 +109,7 @@ struct SharedPreferencesTests {
       #expect(Array(kept.lastOpened.keys) == ["mini.local"])
       #expect(Array(kept.wireVersions.keys) == ["mini.local"])
       #expect(Array(kept.zooms.keys) == ["mini.local"])
+      #expect(kept.displays == ["mini.local": 2])
       #expect(kept.macLooks == looks)
     }
   }
@@ -139,6 +141,14 @@ struct SharedPreferencesTests {
     let zooms = SharedPreferences(.live(suite.defaults), defaults: Self.firsts).zooms
     #expect(zooms["studio"]?["2"] == KeptZoom(zoom: 1.5, middle: CGPoint(x: 0.25, y: 0.75)))
     #expect(zooms["desk"]?["1"] == KeptZoom(zoom: 2, middle: CGPoint(x: 0.5, y: 0.5)))
+  }
+
+  @Test("the display chosen on each Mac reads back")
+  func keptDisplays() throws {
+    let suite = try TestDefaults()
+    let store = PreferenceStore.live(suite.defaults)
+    SharedPreferences(store, defaults: Self.firsts).displays["studio"] = 2
+    #expect(SharedPreferences(store, defaults: Self.firsts).displays == ["studio": 2])
   }
 
   @Test("a control shortcut kept that the system keeps, or one of Echo's menus answers, reads as the first one")
@@ -191,10 +201,11 @@ struct SharedPreferencesTests {
     let another = SharedPreferences(store, defaults: Self.firsts)
     another.opened("desk", at: Date(timeIntervalSinceReferenceDate: 786_000_000))
     another.zooms["desk"] = ["1": KeptZoom(zoom: 2, middle: CGPoint(x: 0.5, y: 0.5))]
+    another.displays["desk"] = 2
     another.macLooks.keep(MacLook(name: "Desk"), for: "desk")
     func isTaken() -> Bool {
       copy.lastOpened == another.lastOpened && copy.wireVersions == another.wireVersions
-        && copy.zooms == another.zooms && copy.macLooks == another.macLooks
+        && copy.zooms == another.zooms && copy.displays == another.displays && copy.macLooks == another.macLooks
     }
     #expect(!isTaken())
     copy.readListsAgain()

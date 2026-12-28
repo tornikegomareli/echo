@@ -15,6 +15,10 @@ package struct VisitFront: Sendable {
   package var facts: @MainActor @Sendable () -> VisitFacts
   /// The Mac with this ``ListedMac/choiceID`` was opened now, as its first picture drew.
   package var opened: @MainActor @Sendable (String) -> Void
+  /// The display last chosen on the Mac with this ``ListedMac/choiceID``, by its number there; nil for none.
+  package var keptDisplay: @MainActor @Sendable (String) -> UInt32?
+  /// Keeps the display the person chose, by its number, for the Mac with this ``ListedMac/choiceID``.
+  package var keepDisplay: @MainActor @Sendable (String, UInt32) -> Void
   /// How each link is reached.
   package var dial: ViewerSession.Dial
   /// When a dropped link is tried again.
@@ -60,6 +64,8 @@ package struct VisitFront: Sendable {
   ///   - store: Its paired Macs.
   ///   - facts: Reads its name and the person's choices.
   ///   - opened: Notes when a Mac was opened.
+  ///   - keptDisplay: Reads the display last chosen on a Mac.
+  ///   - keepDisplay: Keeps the display chosen on a Mac.
   ///   - dial: Reaches a Mac.
   ///   - rule: When a dropped link is tried again.
   ///   - awake: What a visit keeps awake.
@@ -81,6 +87,8 @@ package struct VisitFront: Sendable {
     store: PairedMacsStore,
     facts: @escaping @MainActor @Sendable () -> VisitFacts,
     opened: @escaping @MainActor @Sendable (String) -> Void,
+    keptDisplay: @escaping @MainActor @Sendable (String) -> UInt32?,
+    keepDisplay: @escaping @MainActor @Sendable (String, UInt32) -> Void,
     dial: @escaping ViewerSession.Dial,
     rule: ReconnectRule,
     awake: AwakeRule,
@@ -101,6 +109,8 @@ package struct VisitFront: Sendable {
     self.store = store
     self.facts = facts
     self.opened = opened
+    self.keptDisplay = keptDisplay
+    self.keepDisplay = keepDisplay
     self.dial = dial
     self.rule = rule
     self.awake = awake

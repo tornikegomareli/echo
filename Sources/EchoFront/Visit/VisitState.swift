@@ -59,8 +59,11 @@ struct VisitState {
   /// Whether the person asked to control this Mac as they opened it, until its first picture comes, which brings
   /// control the same way.
   private(set) var opensControlling = false
-  /// The display the person chose, shown again after a reconnect.
+  /// The display the person chose, in this visit or at an earlier one to the Mac, shown again after a reconnect.
   var chosenDisplay: UInt32?
+  /// The display the person chose at an earlier visit, until the Mac first lists its displays: it is chosen then if it
+  /// is among them, and otherwise let go for this visit, so one plugged in later never takes the picture by itself.
+  var keptDisplay: UInt32?
   /// Whether the person took control in this visit: only then does a copy made there come back here.
   var tookControl = false
   /// The display asked of the other Mac in this connection, so it is asked once, not again with every update.
@@ -126,14 +129,17 @@ struct VisitState {
     refusedActions.insert(action).inserted
   }
 
-  /// Opens a Mac: a new visit starts from nothing of the last, watching, fitted and drawing, under the next serial.
+  /// Opens a Mac: a new visit starts from nothing of the last, watching, fitted and drawing, under the next serial, and
+  /// on the display chosen at an earlier visit to this Mac, if one is given.
   ///
   /// - Parameters:
   ///   - mac: The Mac, as it was asked for.
   ///   - showsStats: Whether the visit opens with the stats showing.
-  mutating func open(_ mac: VisitOpened, showsStats: Bool) {
+  ///   - display: The display chosen at an earlier visit to it; none unless given.
+  mutating func open(_ mac: VisitOpened, showsStats: Bool, display: UInt32? = nil) {
     self = fresh(showsStats: showsStats)
     opened = mac
+    keptDisplay = display
     cutOff()
     opened?.opening = serials
     runs = true
@@ -265,7 +271,8 @@ struct VisitState {
 
   /// The key pinned at the Mac's address was forgotten: the visit opens it with no key to expect, under a new serial
   /// and counting its data from nothing, as a visit opened anew does. Control the person asked for of the Mac before
-  /// is not taken of one paired just now; whether Start in Control takes it is said anew (``startControlled(_:)``).
+  /// is not taken of one paired just now, nor is the display they chose there shown; whether Start in Control takes it
+  /// is said anew (``startControlled(_:)``).
   ///
   /// - Parameter serial: The visit that asked, which must still be the one shown.
   /// - Returns: Whether it is, and its sessions run again.
@@ -275,6 +282,8 @@ struct VisitState {
     }
     cutOff()
     opened?.key = nil
+    chosenDisplay = nil
+    keptDisplay = nil
     opensControlling = false
     again()
     earlier = []

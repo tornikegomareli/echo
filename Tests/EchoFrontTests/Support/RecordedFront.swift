@@ -85,6 +85,8 @@ final class RecordedFront {
   @ObservationIgnored var switching: (@MainActor @Sendable (() -> Void) -> Void)?
   /// How many times a visit read ``facts``, as it does for each chrome it builds, the files drawn over it among them.
   @ObservationIgnored private(set) var factsRead = 0
+  /// The display last chosen on each Mac, by its ``ListedMac/choiceID``, as a visit reads and keeps it.
+  @ObservationIgnored var displays: [String: UInt32] = [:]
   /// This device's name and the person's choices, as the visit reads them now.
   var facts = VisitFacts(
     name: "Home",
@@ -160,6 +162,8 @@ final class RecordedFront {
         return facts
       },
       opened: { [self] in record(.opened($0)) },
+      keptDisplay: { [self] in displays[$0] },
+      keepDisplay: { [self] in displays[$0] = $1 },
       dial: dialling ?? inTurn,
       rule: ReconnectRule(),
       awake: awake,

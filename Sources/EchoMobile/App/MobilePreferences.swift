@@ -12,10 +12,10 @@ import Observation
 /// with no pick, whether Live and Line show over the keyboard, whether the tip about the Mac trackpad's gestures has
 /// shown, whether Echo saves energy in Low Power Mode and Low Data Mode, the names and icons chosen for the Macs, the
 /// keys row as the person arranged it with their own shortcuts, whether its middle has shown that it scrolls, the zoom
-/// each Mac's displays were last left at, the zoom the picture zooms to as the keyboard comes over text too small to
-/// type into and whether it does, how fast Trackpad mode's pointer goes, the places on Trackpad mode's pad as the
-/// person has them, the Macs each paired Mac said its tailnet has, the actions last run from the command palette, and
-/// where files sent or pasted go on the Macs.
+/// each Mac's displays were last left at, the display chosen on each Mac, the zoom the picture zooms to as the keyboard
+/// comes over text too small to type into and whether it does, how fast Trackpad mode's pointer goes, the places on
+/// Trackpad mode's pad as the person has them, the Macs each paired Mac said its tailnet has, the actions last run from
+/// the command palette, and where files sent or pasted go on the Macs.
 @Observable
 final class MobilePreferences {
   private enum Key {

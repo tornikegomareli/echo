@@ -21,6 +21,8 @@ extension VisitState {
     /// Whether a session just got in, or the visit learned which paired Mac it is, so the paired Macs are read again
     /// and the Mac counts as answering.
     var gotIn = false
+    /// Whether the visit learned which paired Mac it is, so what is kept for that Mac is read.
+    var learnedMac = false
     /// Whether control was taken as the first picture came, as the Mac was opened to be controlled.
     var tookControl = false
     /// Whether to say the person at the Mac is asked about sound, as they just began to be.
@@ -58,7 +60,8 @@ extension VisitState {
       heard.soundAsked = watching.sound == .asking && soundBefore != .asking
       heard.soundRefused = watching.sound == .denied && soundBefore == .asking
       let wasIn = if case .connected = phase { true } else { false }
-      heard.gotIn = letIn(watching) || !wasIn
+      heard.learnedMac = letIn(watching)
+      heard.gotIn = heard.learnedMac || !wasIn
       gotInto = opened?.key ?? gotInto
       heard.firstPicture = pass(watching)
       let wasOnStage = onStage
@@ -298,6 +301,10 @@ extension VisitState {
   ///   there, can't be read.
   mutating func connected(_ watching: Watching) -> (ask: DisplayAsk?, notes: (clipboard: Bool, files: Bool)) {
     let before = watched
+    if let kept = keptDisplay, !watching.displays.isEmpty {
+      keptDisplay = nil
+      chosenDisplay = watching.displays.first { $0.id == kept }?.id
+    }
     var ask: DisplayAsk?
     // The display the person chose, while it is there and not yet shown, or else the one a switch on its way waits for
     // in its place, while it is there: nothing else is asked for over it meanwhile, such as an earlier choice confirmed
