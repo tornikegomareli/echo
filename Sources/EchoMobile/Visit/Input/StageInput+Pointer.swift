@@ -126,6 +126,19 @@ extension StageInput {
     clickAim.clicked(place, at: elapsed())
   }
 
+  /// Bounces Control for something typed, clicked or slid at the picture that goes nowhere, as the person only watches
+  /// it; not with something over it, nor once they chose Control, which is waiting to go on.
+  ///
+  /// - Returns: Whether it does.
+  @discardableResult
+  func bounceControl() -> Bool {
+    guard !controlling, !covered, !keysAreTheirs else {
+      return false
+    }
+    events.watchingInput()
+    return true
+  }
+
   /// A click begins. While the list of Macs covers the picture, the click only asks for it to go, as a click beside a
   /// sidebar over a page does. While watching, Control bounces, unless it is chosen already, as over a paused picture.
   /// While the trackpad's lesson is practised a finger's or the Pencil's is practice: the keys row is left as it is,
@@ -147,9 +160,7 @@ extension StageInput {
     guard controlling else {
       // Over a paused picture it was meant to go, so what is typed after it is for where it would have clicked.
       words.hold.acts(at: elapsed())
-      if !keysAreTheirs {
-        events.watchingInput()
-      }
+      bounceControl()
       return .watching
     }
     guard !practises(input) else {

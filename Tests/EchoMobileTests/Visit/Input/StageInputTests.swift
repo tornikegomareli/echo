@@ -84,6 +84,28 @@ struct StageInputTests {
     #expect(sent.all.isEmpty)
   }
 
+  @Test("a key that writes bounces Control while watching and still goes on; ⌘A, Tab, an arrow and Esc don't")
+  func keyWhileWatching() {
+    let (input, sent) = made()
+    let asked = Recorder<String>()
+    var events = StageEvents.none
+    events.watchingInput = { asked.record("bounce") }
+    input.events = events
+    input.show(.watching)
+    #expect(input.began(.test(0x04, 0, "a")))
+    #expect(asked.all.count == 1)
+    let others: [KeyPress] = [
+      .test(0x04, 1 << 20, "a"), .test(0x2B, 0, "\t"), .test(0x52, 0, "UIKeyInputUpArrow"),
+      .test(0x29, 0, MobileKeyCharacters.escape), .test(0xE1, 1 << 17),
+    ]
+    for press in others {
+      #expect(input.began(press))
+      _ = input.ended(press)
+    }
+    #expect(asked.all.count == 1)
+    #expect(sent.all.isEmpty)
+  }
+
   @Test("a button held as the map or VoiceOver moves the view comes up at once, so bringing the pointer drags nothing")
   func viewMoveLetsButtonsUp() throws {
     let (input, sent) = made()

@@ -12,7 +12,8 @@
     /// and in Touch mode begins to fill the hold's ring. Every finger is watched from landing to lift
     /// (``FingerWatch``), and which gesture acts, and what it sends, is the fingers' count's to say
     /// (``FingerGestures``): the stage only tells it what its gestures see and carries out its steps. In Trackpad mode
-    /// one finger's stroke is no gesture's: its own samples decide it (``OneFinger``).
+    /// one finger's stroke is no gesture's: its own samples decide it (``OneFinger``). Nor is one finger's slide at Fit
+    /// while watching: it is answered as the finger lifts.
     func addFingers() {
       gestures.know(picturePan: scroller.panGestureRecognizer)
       gestures.edge = { [weak self] in self?.edgePoint($0) }
@@ -23,7 +24,12 @@
       let watch = FingerWatch(target: nil, action: nil)
       watch.landed = { [weak self] in self?.fingerCounted(at: $0) }
       watch.sampled = { [weak self] in self?.padSampled($0, $1) }
-      watch.ended = { [weak self] in self?.padEnded($0, $1, cancelled: $2) }
+      watch.ended = { [weak self] touch, sample, cancelled in
+        self?.padEnded(touch, sample, cancelled: cancelled)
+        if !cancelled {
+          self?.watchedSlideEnded(at: sample.point)
+        }
+      }
       watch.travelled = { [weak self] in self?.fingers.gestures.travelled(by: $0, at: $1) }
       watch.paired = { [weak self] middle, spread, time in
         self?.fingersPaired(middle: middle, spread: spread, at: time)
@@ -81,21 +87,39 @@
       }
     }
 
-    // A tap of one finger or two: two fingers' a right click, there in Touch mode and at the drawn pointer in Trackpad
-    // mode, and one finger's, in Touch mode, a click there with a ring; while watching, the hint. Only the tap of as
-    // many fingers as were down acts.
-    @objc private func fingersTapped(_ tap: UITapGestureRecognizer) {
+    /// A tap of one finger or two: two fingers' a right click, there in Touch mode and at the drawn pointer in Trackpad
+    /// mode, and one finger's, in Touch mode, a click there with a ring; while watching, the hint. Only the tap of as
+    /// many fingers as were down acts.
+    @objc func fingersTapped(_ tap: UITapGestureRecognizer) {
       let kind = gestures.kind(of: tap)
       guard tap.state == .ended, fingers.gestures.taps(kind.fingers ?? 1) else {
         return
       }
       holdMark.cancel()
       let here = tap.location(in: self)
+      // UIKit reads a short slide as a tap too.
+      guard !fingers.slideAnswered else {
+        return
+      }
       guard kind == .tap else {
         click(Click.secondary, at: tap.location(in: canvas), ring: nil)
         return
       }
       tapped(as: fingers.landing.stroke, at: here)
+    }
+
+    // A finger lifted at `point` while the person only watches: one that slid over the picture at Fit, as if to scroll
+    // the Mac, bounces Control as a tap does. A slide that pans or zooms the picture is no such thing, nor is one in
+    // from the window's edge, as the list of Macs comes in by; iOS's swipe back never lifts here, but is taken.
+    private func watchedSlideEnded(at point: CGPoint) {
+      guard !scroller.isScrollEnabled, zooming.isIdle, let slide = fingers.gestures.loneSlide else {
+        return
+      }
+      let landing = CGPoint(x: point.x - slide.x, y: point.y - slide.y)
+      guard onPicture(landing), !StageRules.swipesBack(from: convert(landing, to: nil).x, moved: slide) else {
+        return
+      }
+      fingers.slideAnswered = pane?.input.bounceControl() == true
     }
 
     // One finger's tap in Touch mode, as the stroke it began says: a click there, or nothing while it steps the Mac's
@@ -394,6 +418,7 @@
     // A finger landed, each counted: one that makes more fingers than were down ends what the fewer had under way, the
     // pad's stroke too, and the hold's ring goes.
     private func fingerCounted(at time: Duration) {
+      fingers.slideAnswered = false
       carry(fingers.gestures.landed(at: time))
       if fingers.gestures.fingersDown > 1 {
         padJoined(at: time)

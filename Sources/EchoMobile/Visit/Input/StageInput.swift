@@ -407,6 +407,10 @@ final class StageInput {
       events.watchingPaste()
       return true
     }
+    // A Tab moves the focus among Echo's own controls on an iPad.
+    if let written, !written.isTab {
+      bounceControl()
+    }
     guard outcome == .passOn else {
       return false
     }

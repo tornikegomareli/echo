@@ -7,9 +7,9 @@
   /// moved in the window, and each lift, with the touches' own times, which is what the fingers' count is kept by
   /// (``FingerGestures``): the stage's gestures each see only their own fingers, and none says when one lifts. It
   /// tells each finger's own places with their own times, every coalesced one, and where it lifted, which Trackpad
-  /// mode's stroke on the pad is decided by (``OneFinger``), where two fingers alone are, their middle and the spread
-  /// between them, which their pinch or scroll is decided by (``TwoFingerPan``), and where each finger is, which the
-  /// trackpad's lights follow.
+  /// mode's stroke on the pad is decided by (``OneFinger``) and a slide while watching is answered by, where two
+  /// fingers alone are, their middle and the spread between them, which their pinch or scroll is decided by
+  /// (``TwoFingerPan``), and where each finger is, which the trackpad's lights follow.
   final class FingerWatch: UIGestureRecognizer {
     /// A finger is landing, told before it is counted.
     var landing: (UITouch) -> Void = { _ in }
