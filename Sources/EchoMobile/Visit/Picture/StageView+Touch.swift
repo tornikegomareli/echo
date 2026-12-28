@@ -57,10 +57,14 @@
     }
 
     // Two fingers alone are down: their samples decide whether they scroll or pinch, which a debug build measures.
+    // Where they landed on the picture is read at their first, as a slight pinch before they scroll moves the picture.
     private func fingersPaired(middle: CGPoint, spread: CGFloat, at time: Duration) {
       let input = pane?.input
       let scrolls = GestureOrder.twoFingersScroll(input?.touchMode ?? .touch)
       let undecided = fingers.gestures.twoPinch == nil
+      if fingers.gestures.pinchSince == nil {
+        fingers.pairLanded = onPicture(middle) ? convert(middle, to: canvas) : nil
+      }
       fingers.gestures.paired(middle: middle, spread: spread, at: time, scrolls: scrolls)
       input?.measure { $0.paired(apart: spread) }
       if undecided, let pinches = fingers.gestures.twoPinch {
@@ -332,9 +336,11 @@
       }
     }
 
-    // Two fingers: Notification Center's swipe when they landed at the right edge, else a scroll of the Mac once they
-    // move before they spread, coasting after a flick (``TwoFingerPan``).
-    @objc private func twoFingersMoved(_ pan: UIPanGestureRecognizer) {
+    /// Two fingers: Notification Center's swipe when they landed at the right edge, else a scroll of the Mac once they
+    /// move before they spread, coasting after a flick (``TwoFingerPan``).
+    ///
+    /// - Parameter pan: Their pan.
+    @objc func twoFingersMoved(_ pan: UIPanGestureRecognizer) {
       let reading = PanReading(pan, in: self, travel: &fingers.twoTravel)
       let travel = reading.travel
       switch pan.state {
@@ -401,9 +407,9 @@
       }
     }
 
-    // The fingers' steps are carried out, a pan's with its speed, read with its translation whole, and its fingers'
-    // middle. Steps that come with no pan are another finger's taking over, which ends a scroll where it is,
-    // to coast nowhere.
+    // The fingers' steps are carried out, a pan's with its speed, read with its translation whole, and the place of
+    // Touch mode's finger. Steps that come with no pan are another finger's taking over, which ends a scroll where it
+    // is, to coast nowhere.
     private func carry(
       _ steps: [FingerGestures.Step],
       _ pan: UIPanGestureRecognizer? = nil,
@@ -605,10 +611,10 @@
       return edges.isNotificationCenter(landing, moving: travel)
     }
 
-    // Two fingers' step goes: Notification Center's swipe, or the Mac's scroll, in Touch mode with the pointer going to
-    // their middle as it begins; a scroll its fingers lifted from after a flick coasts, at the speed of their own last
-    // samples, and one another finger ended doesn't. On the trackpad the same stroke scrolls the Mac as far at Fit as
-    // zoomed; in Touch mode the page follows the fingers over the picture.
+    // Two fingers' step goes: Notification Center's swipe, or the Mac's scroll, which begins where they landed on the
+    // picture, not where they had moved to by the time it was told, and shows the drawn pointer there; a scroll its
+    // fingers lifted from after a flick coasts, at the speed of their own last samples, and one another finger ended
+    // doesn't. On the trackpad the same stroke scrolls the Mac as far at Fit as zoomed.
     private func carryTwo(_ step: TwoFingerPan.Step, _ pan: UIPanGestureRecognizer?) {
       guard let input = pane?.input else {
         return
@@ -623,11 +629,19 @@
       case .swipeEnded:
         input.swipeEnded()
       case .scroll(let travel, let phase):
-        let middle = pan?.location(in: canvas) ?? .zero
         if phase == .began {
           input.scrollBegan(by: travel)
         }
-        input.touchScroll(travel, at: middle, picture: size, reach: reach, display: display, phase: phase)
+        let landed = fingers.pairLanded
+        input.touchScroll(travel, at: landed, picture: size, reach: reach, display: display, phase: phase)
+        if input.controlling, input.touchMode == .trackpad {
+          let pointer = input.pointerPoint(in: size)
+          if phase == .began {
+            marks.showPointer(at: pointer)
+          }
+          // At each step, as a slight pinch the scroll began with may still be settling under it.
+          pointerPush.placed(convert(pointer, from: canvas), in: uncovered)
+        }
         let now = Duration.seconds(CACurrentMediaTime())
         let speed = fingers.gestures.twoSpeed()
         if phase == .ended, pan != nil, input.touchLift(speed, picture: reach, display: display, at: now) {

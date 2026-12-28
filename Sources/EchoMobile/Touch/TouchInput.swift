@@ -4,8 +4,9 @@ import EchoWire
 /// Fingers on the picture as the stage keeps them between gestures: how they point; Trackpad mode's pointer, which
 /// stays where the Mac's pointer was last sent, by a finger or by a trackpad or mouse alike, so the two never part;
 /// and what the Mac trackpad's system swipes left open there, which anything else sent there closes. Where a finger's
-/// gesture acts follows from how fingers point. A tap in Trackpad mode clicks at once, whatever comes after it: a
-/// finger that lands soon after, rests and then moves drags, as a touch and hold does (``OneFinger``). Pure.
+/// gesture acts follows from how fingers point, but for a scroll on the picture, which acts under them in Trackpad
+/// mode too. A tap in Trackpad mode clicks at once, whatever comes after it: a finger that lands soon after, rests and
+/// then moves drags, as a touch and hold does (``OneFinger``). Pure.
 nonisolated struct TouchInput {
   /// Where a finger's gesture acts.
   enum Place: Equatable {
@@ -32,7 +33,8 @@ nonisolated struct TouchInput {
   /// sent since went nowhere: until it is, it scrolls nowhere, or where the pointer was before.
   var pointerTold = false
 
-  /// Where a gesture of fingers that landed at `point` acts: there in Touch mode, at the pointer in Trackpad mode.
+  /// Where a tap, a hold or a Look Up of fingers that landed at `point` acts: there in Touch mode, at the pointer in
+  /// Trackpad mode.
   ///
   /// - Parameters:
   ///   - point: Where the fingers landed, in the picture's own points.
@@ -40,6 +42,21 @@ nonisolated struct TouchInput {
   /// - Returns: The place.
   func place(_ point: CGPoint, in picture: CGSize) -> Place {
     mode == .touch ? .finger(point) : .pointer(cursor.point(in: picture))
+  }
+
+  /// Where a scroll of fingers that landed at `point` acts: there; but in Trackpad mode at its pointer for fingers off
+  /// the picture, as on the pad under it, and while a button is held, as going to them would drag what it holds.
+  ///
+  /// - Parameters:
+  ///   - point: Where the fingers landed, in the picture's own points; nil off the picture.
+  ///   - holding: Whether a button is held.
+  ///   - picture: The picture's size.
+  /// - Returns: The place.
+  func scrollPlace(_ point: CGPoint?, holding: Bool, in picture: CGSize) -> Place {
+    guard let point, mode == .touch || !holding else {
+      return .pointer(cursor.point(in: picture))
+    }
+    return .finger(point)
   }
 
   /// How far from the last press one may be and still count with it: a finger's reach in Touch mode, a pointer's in

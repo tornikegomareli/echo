@@ -19,15 +19,17 @@ struct PointerPushTests {
 
   @Test("inside the margins nothing moves")
   func inside() {
-    #expect(PointerPush.push(CGPoint(x: 200, y: 400), in: shown) == .zero)
+    var push = PointerPush()
+    #expect(push.push(CGPoint(x: 200, y: 400), in: shown) == .zero)
   }
 
   @Test("past a margin the view moves exactly as far as the pointer went past it, either way")
   func past() {
+    var push = PointerPush()
     let margin = PointerPush.margin(shown.width)
-    let right = PointerPush.push(CGPoint(x: shown.maxX - margin + 5, y: 400), in: shown)
+    let right = push.push(CGPoint(x: shown.maxX - margin + 5, y: 400), in: shown)
     #expect(abs(right.dx - 5) < 0.000_001)
-    let top = PointerPush.push(CGPoint(x: 200, y: shown.minY + 2), in: shown)
+    let top = push.push(CGPoint(x: 200, y: shown.minY + 2), in: shown)
     #expect(abs(top.dy - (2 - PointerPush.margin(shown.height))) < 0.000_001)
   }
 
@@ -43,7 +45,31 @@ struct PointerPushTests {
 
   @Test("a pointer out of view brings the view to it on the next move")
   func outOfView() {
-    let push = PointerPush.push(CGPoint(x: 900, y: 400), in: shown)
-    #expect(push.dx > 900 - shown.maxX)
+    var push = PointerPush()
+    #expect(push.push(CGPoint(x: 900, y: 400), in: shown).dx > 900 - shown.maxX)
+  }
+
+  @Test("a pointer put past the lines may stand there, pushes only as it goes further, and once back in not again")
+  func placedPast() {
+    var push = PointerPush()
+    let put = CGPoint(x: shown.maxX - 10, y: shown.minY + 10)
+    push.placed(put, in: shown)
+    for wobble in [put, CGPoint(x: put.x - 4, y: put.y + 4), put] {
+      #expect(push.push(wobble, in: shown) == .zero)
+    }
+    let further = push.push(CGPoint(x: put.x + 3, y: put.y - 2), in: shown)
+    #expect(abs(further.dx - 3) < 0.001 && abs(further.dy + 2) < 0.001)
+    #expect(push.push(CGPoint(x: 200, y: 400), in: shown) == .zero)
+    let again = push.push(put, in: shown)
+    #expect(abs(again.dx - (PointerPush.margin(shown.width) - 10)) < 0.001)
+  }
+
+  @Test("a pointer put past a line stays in view once less of the picture shows")
+  func placedThenLess() {
+    var push = PointerPush()
+    push.placed(CGPoint(x: 200, y: shown.maxY - 5), in: shown)
+    let less = CGRect(x: shown.minX, y: shown.minY, width: shown.width, height: 250)
+    let at = CGPoint(x: 200, y: less.maxY + 20)
+    #expect(at.y - push.push(at, in: less).dy <= less.maxY)
   }
 }

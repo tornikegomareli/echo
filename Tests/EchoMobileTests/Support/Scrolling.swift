@@ -3,8 +3,9 @@
 
   @testable import EchoMobile
 
-  /// A trackpad's scroll as UIKit's pan gives it: its whole translation, its speed, which setting the translation sets
-  /// to zero, and the modifiers held, over a place given or else the middle of whatever view it is read in.
+  /// A scroll as UIKit's pan gives it, a trackpad's or two fingers' on the glass: its whole translation, its speed,
+  /// which setting the translation sets to zero, and the modifiers held, over a place given or else the middle of
+  /// whatever view it is read in.
   final class Scrolling: UIPanGestureRecognizer {
     var keys: UIKeyModifierFlags = []
     var place: CGPoint?
@@ -22,6 +23,24 @@
       self.travel = travel
       self.speed = speed
       stage.scrolled(self)
+    }
+
+    // Two fingers that landed about `middle` of the stage scroll up a little and lift, told by their samples, after
+    // whatever `first` does between their landing and their move.
+    func fingers(landedAt middle: CGPoint, on stage: StageView, first: () -> Void = {}) {
+      _ = stage.fingers.gestures.landed(at: .zero)
+      _ = stage.fingers.gestures.landed(at: .zero)
+      let moved = CGPoint(x: middle.x, y: middle.y - 30)
+      let settled = FingerCount.settle + .milliseconds(10)
+      stage.fingerWatch?.paired(middle, 80, .zero)
+      first()
+      stage.fingerWatch?.paired(moved, 80, settled)
+      travel = CGPoint(x: 0, y: -30)
+      stage.fingers.gestures.travelled(by: travel, at: settled)
+      for phase in [UIGestureRecognizer.State.began, .ended] {
+        self.phase = phase
+        stage.twoFingersMoved(self)
+      }
     }
 
     override var state: UIGestureRecognizer.State {

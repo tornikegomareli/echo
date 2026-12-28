@@ -1,8 +1,8 @@
 import CoreGraphics
 import EchoWire
 
-/// The fingers' part of the stage's input: where their gestures act, in Touch mode or at Trackpad mode's pointer,
-/// their taps and holds, the pointer a finger moves, two fingers' scroll, the edge's reach and the system swipes.
+/// The fingers' part of the stage's input: where their gestures act, under them or at Trackpad mode's pointer, their
+/// taps and holds, the pointer a finger moves, two fingers' scroll, the edge's reach and the system swipes.
 extension StageInput {
   /// Where Trackpad mode's pointer is on the picture: where the Mac's pointer was last sent.
   ///
@@ -12,8 +12,8 @@ extension StageInput {
     touch.cursor.point(in: picture)
   }
 
-  /// Where a gesture of fingers that landed at `point` acts: there in Touch mode, at the drawn pointer in Trackpad
-  /// mode.
+  /// Where a tap, a hold or a Look Up of fingers that landed at `point` acts: there in Touch mode, at the drawn pointer
+  /// in Trackpad mode.
   ///
   /// - Parameters:
   ///   - point: Where the fingers landed, in the picture's own points.
@@ -229,12 +229,14 @@ extension StageInput {
   }
 
   /// Fingers on the glass scrolled, as far on the Mac as they moved over the picture: Touch mode's one finger, and
-  /// Trackpad mode's two. In Touch mode the pointer goes to their middle as they begin, so the Mac scrolls what is
-  /// under them; in Trackpad mode it scrolls where the pointer is.
+  /// Trackpad mode's two. The pointer goes to them as they begin, so the Mac scrolls what is under them, and stays
+  /// there. In Trackpad mode it stays where it was for fingers on the pad under the picture, while a button is held, as
+  /// it would drag what it holds, and while the lesson is practised.
   ///
   /// - Parameters:
   ///   - translation: Their movement since the last, in the stage's points.
-  ///   - middle: Their middle, in the picture's own points.
+  ///   - point: Where they landed, or one finger is as it begins, in the picture's own points; nil off the picture,
+  ///     as on the pad under it.
   ///   - picture: The picture's size on the stage.
   ///   - reach: The size the travel is scaled to the Mac by, where not the picture's: Trackpad mode's two fingers
   ///     scroll as far as over the picture at Fit, zoomed or not, as a Mac's own trackpad does whatever the zoom.
@@ -242,7 +244,7 @@ extension StageInput {
   ///   - phase: Where the gesture is.
   func touchScroll(
     _ translation: CGPoint,
-    at middle: CGPoint,
+    at point: CGPoint?,
     picture: CGSize,
     reach: CGSize? = nil,
     display: CGSize,
@@ -256,7 +258,7 @@ extension StageInput {
       if !practisesScroll() {
         keys.row { $0.interrupt(held: $1) }
       }
-      tellPointer(at: middle, in: picture)
+      tellPointer(touch.scrollPlace(point, holding: pointer.holds, in: picture), in: picture)
     }
     for message in pointer.touchScroll(translation, picture: reach ?? picture, display: display, phase: phase) {
       send(message)
@@ -312,18 +314,21 @@ extension StageInput {
     guard !practising else {
       return
     }
-    tellPointer(at: middle, in: picture)
+    tellPointer(touch.place(middle, in: picture), in: picture)
     systemAction(.lookUp)
   }
 
-  // Where fingers' gesture acts, the Mac's pointer goes first: in Touch mode to their middle; in Trackpad mode to the
-  // drawn pointer, never to the fingers, and only when the Mac wasn't told yet where it is, as at a session's start, on
-  // a display switched to or after files were dropped elsewhere. While the lesson is practised nothing goes.
-  private func tellPointer(at middle: CGPoint, in picture: CGSize) {
-    switch touch.place(middle, in: picture) {
-    case .finger(let middle):
-      send(pointer.move(to: middle, in: picture))
-    case .pointer(let drawn) where !touch.pointerTold && !practising:
+  // Where fingers' gesture acts, the Mac's pointer goes first: to the fingers, or to the drawn pointer, and there only
+  // when the Mac wasn't told yet where it is, as at a session's start, on a display switched to or after files were
+  // dropped elsewhere. While the lesson is practised nothing goes.
+  private func tellPointer(_ place: TouchInput.Place, in picture: CGSize) {
+    guard !practising else {
+      return
+    }
+    switch place {
+    case .finger(let point):
+      send(pointer.move(to: point, in: picture))
+    case .pointer(let drawn) where !touch.pointerTold:
       send(pointer.move(to: drawn, in: picture))
     case .pointer:
       break
